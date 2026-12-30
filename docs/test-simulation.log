@@ -1,0 +1,49 @@
+PASS  [UT-01] format: latitude/longitude hemispheres and invalid values
+PASS  [UT-02] format: ISO UTC, local time and record time fallbacks
+PASS  [UT-03] record: buildRecord keeps WGS84, null accuracy/altitude, UTC time
+PASS  [UT-04] record: seconds/milliseconds/fallback timestamp handling
+PASS  [UT-05] record: coordinate system UNKNOWN when not confirmed, numeric edges
+PASS  [UT-06] record: coordinate validity and unique id under collisions
+PASS  [UT-07] location: coordinate system resolution via getSupportedCoordTypes
+PASS  [UT-08] location: single-shot getLocation success, options and duplicate callback guard
+PASS  [UT-09] location: unknown coord type omits coordType and labels UNKNOWN
+PASS  [UT-10] location: official error codes 601/602/800/802 and unknown codes
+PASS  [UT-11] location: fail callback and thrown exception propagate
+PASS  [UT-12] location: defensive guard timer settles with 800 and blocks late success
+PASS  [UT-13] store: empty storage loads as zero records
+PASS  [UT-14] store: append writes record then meta and keys obey storage constraints
+PASS  [UT-16b] store: wp_id write failure reports WRITE_FAIL stage=id and meta stays untouched
+PASS  [UT-15] store: reload returns persisted count and last record
+PASS  [UT-16] store: record write failure reports WRITE_FAIL and meta stays untouched
+PASS  [UT-17] store: meta write failure leaves previous meta and orphan record is reused
+PASS  [UT-18] store: corrupt meta or last record never crashes and flags errors
+PASS  [UT-19] store: read failures report READ_FAIL, limit 500 enforced
+PASS  [UT-20] store: 128-byte Lite Wearable value limit enforced and compact record roundtrips exactly
+PASS  [UT-21] store: loadAllRecords handles 0 and 1 records and never calls back twice
+PASS  [UT-22] store: loadAllRecords gives unique, stable IDs across id_key, legacy JSON and legacy compact
+PASS  [UT-23] store: loadAllRecords reads 500 records in async storage mode with unique IDs
+PASS  [UT-24] store: loadAllRecords skips corrupt/missing/failed rows with warnings and keeps others
+PASS  [UT-25] store: loadAllRecords reports corrupt meta and meta read failure explicitly
+PASS  [UT-26] store: loadAllRecords completes once even if a storage callback fires twice
+PASS  [UT-27] store: buildExportPackage wraps loadAllRecords output as waypoint-export v1 without mutating records
+PASS  [TC-01] page: first launch shows READY, empty summary and idle button
+PASS  [TC-02] page: tap -> LOCATING -> SAVING -> SAVED -> idle, one record stored
+PASS  [TC-02b] page: SAVING state is visible while an async write is in flight
+PASS  [TC-03] page: permission denied (601/602) shows explicit error and restores button
+PASS  [TC-04] page: location failures (800/802/unknown) show explicit error and restore button
+PASS  [TC-05] page: simulated GNSS success stores reasonable latitude/longitude (simulation only)
+PASS  [TC-06] page: repeated records increment count and latest record wins
+PASS  [TC-07] page: restart restores count and last record from persistent storage
+PASS  [TC-08] page: write failure never reports success and never increases count
+PASS  [TC-08b] page: 500 record limit blocks new requests without calling geolocation
+PASS  [TC-09] page: rapid taps during locating allow only one in-flight request
+PASS  [TC-09b] page: rapid taps during saving are ignored
+PASS  [TC-10] page: S/N/E/W hemispheres shown correctly
+PASS  [TC-11] layout: static geometry budget fits the 454px circular screen (static check only)
+PASS  [TC-ERR-01] page: corrupt meta blocks writes and never overwrites stored data
+PASS  [TC-ERR-02] page: unreadable last record keeps count, warns and blocks new writes
+PASS  [TC-ERR-03] page: storage read failure shows error and blocks writes
+PASS  [TC-ERR-04] page: invalid coordinate result is rejected without writing
+PASS  [TC-ERR-05] page: destroyed page ignores late geolocation result
+
+TOTAL: 47, PASSED: 47, FAILED: 0

@@ -1,0 +1,18 @@
+
+Running 13 tests using 1 worker
+
+  ok  1 e2e\atlas.spec.ts:67:1 › UI-01 首次打开默认 Demo 模式，数据与时间线/统计/地图数量一致且有 DEMO 标签 (4.9s)
+  ok  2 e2e\atlas.spec.ts:88:1 › UI-02 切换到导入数据模式：空数据显示引导导入空态，不展示虚构点位 (1.3s)
+  ok  3 e2e\atlas.spec.ts:101:1 › UI-03 JSON 导入成功（数组格式 + 导出包格式）：一次性更新地图、时间线、统计并保留原始值 (2.9s)
+  ok  4 e2e\atlas.spec.ts:172:1 › UI-04 JSON 格式错误、未知版本与空文件均有明确错误且不写入数据 (1.9s)
+  ok  5 e2e\atlas.spec.ts:204:1 › UI-05 全部是无效记录时逐条给出原因、0 条入库 (1.7s)
+  ok  6 e2e\atlas.spec.ts:229:1 › UI-06 重复导入同一文件不累加；同 ID 冲突保留原记录并在报告中提示 (2.5s)
+  ok  7 e2e\atlas.spec.ts:266:1 › UI-07 刷新页面后导入数据与当前模式恢复；Demo 与导入数据互不污染 (1.7s)
+  ok  8 e2e\atlas.spec.ts:291:1 › UI-08 点击地图 marker（画布点位）打开对应记录详情 (2.9s)
+  ok  9 e2e\atlas.spec.ts:325:1 › UI-09 点击时间线记录联动地图定位并同步选中态 (2.1s)
+  ok 10 e2e\atlas.spec.ts:345:1 › UI-10 日期筛选同步更新统计、时间线和地图点位，可一键恢复全部记录 (1.3s)
+  ok 11 e2e\atlas.spec.ts:370:1 › UI-11 清空浏览器本地数据需二次确认，取消不清空、确认后清空且不影响 Demo (2.3s)
+  ok 12 e2e\atlas.spec.ts:401:1 › UI-12 地图底图服务加载失败时降级为无底图示意视图，页面不崩溃且点位/时间线可用 (1.6s)
+  ok 13 e2e\atlas.spec.ts:418:1 › UI-13 手机窄屏（390×844）布局无横向溢出，可完成导入、地图、时间线与详情浏览 (2.3s)
+
+  13 passed (32.8s)

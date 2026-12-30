@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "WAYPOINT GPS single-point check-in"
+    },
+    {
+      "name": "MainAbility_desc",
+      "value": "WAYPOINT GPS single-point check-in"
+    },
+    {
+      "name": "MainAbility_label",
+      "value": "WAYPOINT"
+    }
+  ]
+}

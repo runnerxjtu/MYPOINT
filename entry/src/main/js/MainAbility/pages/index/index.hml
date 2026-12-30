@@ -1,0 +1,91 @@
+<div class="page">
+    <div class="view" if="{{screen === 'home'}}">
+        <text class="brand">WAYPOINT</text>
+        <text class="status status-ready" if="{{toneReady}}">{{statusText}}</text>
+        <text class="status status-warn" elif="{{toneWarn}}">{{statusText}}</text>
+        <text class="status status-success" elif="{{toneSuccess}}">{{statusText}}</text>
+        <text class="status status-error" else>{{statusText}}</text>
+        <div class="card">
+            <text class="card-label">{{capacityText}}</text>
+            <text class="coord">{{latText}}</text>
+            <text class="coord">{{lngText}}</text>
+            <text class="time">{{timeText}}</text>
+        </div>
+        <text class="count">{{countText}}</text>
+        <div class="record-btn record-btn-busy" if="{{buttonBusy}}">
+            <text class="record-btn-text">{{buttonText}}</text>
+        </div>
+        <div class="record-btn" elif="{{needsReload}}" onclick="refreshFromStorage">
+            <text class="record-btn-text">重新读取</text>
+        </div>
+        <div class="record-btn" elif="{{canRetry}}" onclick="onRecordTap">
+            <text class="record-btn-text" if="{{toneError}}">重试保存</text>
+            <text class="record-btn-text" else>仍要记录</text>
+        </div>
+        <div class="record-btn" else onclick="onRecordTap">
+            <text class="record-btn-text">{{buttonText}}</text>
+        </div>
+        <text class="back" if="{{canCancel}}" onclick="cancelLocation">取消定位</text>
+        <text class="back" elif="{{canRetry}}" onclick="discardFix">放弃本次</text>
+        <div class="links" else>
+            <text class="link" onclick="openHistory">历史</text>
+            <text class="link" onclick="openExport">导出</text>
+        </div>
+    </div>
+    <div class="view" elif="{{screen === 'history'}}">
+        <text class="title">{{pageTitle}}</text>
+        <div class="card">
+            <text class="card-label">{{timeText}}</text>
+            <text class="coord">{{latText}}</text>
+            <text class="coord">{{lngText}}</text>
+        </div>
+        <div class="links">
+            <text class="link" onclick="older">‹ 较早</text>
+            <text class="link" onclick="newer">较新 ›</text>
+        </div>
+        <div class="links">
+            <text class="link" onclick="exportSingle">导出本条</text>
+            <text class="link" onclick="exportDay">导出当天</text>
+        </div>
+        <text class="back" onclick="goHome">返回首页</text>
+    </div>
+    <div class="view" elif="{{screen === 'exports'}}">
+        <text class="title">导出到网页</text>
+        <text class="note">{{note}}</text>
+        <text class="action" onclick="exportNew">{{pendingText}}</text>
+        <text class="action" onclick="exportAll">导出全部</text>
+        <text class="action danger" if="{{canClear}}" onclick="askClear">清理已备份记录</text>
+        <text class="back" onclick="goHome">返回首页</text>
+    </div>
+    <div class="view" elif="{{screen === 'qr'}}">
+        <text class="qr-title">{{pageTitle}}</text>
+        <div class="paper">
+            <qrcode class="code" if="{{qrReady}}" type="rect" value="{{qrValue}}"></qrcode>
+        </div>
+        <div class="controls">
+            <text class="control" onclick="togglePlay">{{playText}}</text>
+            <text class="control" onclick="nextFrame">下一页</text>
+            <text class="control" onclick="finishBatch">结束</text>
+        </div>
+        <text class="exit" onclick="goHome">退出</text>
+    </div>
+    <div class="view" elif="{{screen === 'receipt'}}">
+        <text class="title">核对网页回执</text>
+        <text class="note">{{note}}</text>
+        <text class="note">请先确认网页已保存同一批次</text>
+        <text class="action" onclick="markReceived">已核对，标为已收</text>
+        <text class="action" onclick="goHome">暂不确认</text>
+    </div>
+    <div class="view" elif="{{screen === 'clear'}}">
+        <text class="title">清理手表</text>
+        <text class="note danger">{{note}}</text>
+        <text class="note">请先下载并核对 JSON 备份</text>
+        <text class="action" onclick="goHome">取消并保留</text>
+        <text class="action danger" onclick="clearSaved">已备份，永久删除</text>
+    </div>
+    <div class="view" else>
+        <text class="title">导出</text>
+        <text class="note">{{note}}</text>
+        <text class="action" onclick="goHome">返回首页</text>
+    </div>
+</div>
