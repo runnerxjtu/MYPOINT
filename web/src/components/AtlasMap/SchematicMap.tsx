@@ -82,12 +82,12 @@ export function SchematicMap({ records, selectedId, onSelect }: SchematicMapProp
   return (
     <div className="schematic-wrap" data-testid="schematic-wrap">
       <svg viewBox={`0 0 ${width} ${height}`} className="schematic-svg" role="img" aria-label="无底图示意点位分布图" data-testid="schematic-map">
-        <rect x="0" y="0" width={width} height={height} fill="#efede6" />
+        <rect x="0" y="0" width={width} height={height} fill="var(--paper)" />
         {Array.from({ length: 12 }, (_, i) => (
-          <line key={`v-${i}`} x1={(i + 1) * (width / 13)} y1={0} x2={(i + 1) * (width / 13)} y2={height} stroke="#e1ded4" strokeWidth="1" />
+          <line key={`v-${i}`} x1={(i + 1) * (width / 13)} y1={0} x2={(i + 1) * (width / 13)} y2={height} stroke="var(--line)" strokeWidth="1" />
         ))}
         {Array.from({ length: 8 }, (_, i) => (
-          <line key={`h-${i}`} x1={0} y1={(i + 1) * (height / 9)} x2={width} y2={(i + 1) * (height / 9)} stroke="#e1ded4" strokeWidth="1" />
+          <line key={`h-${i}`} x1={0} y1={(i + 1) * (height / 9)} x2={width} y2={(i + 1) * (height / 9)} stroke="var(--line)" strokeWidth="1" />
         ))}
         {nodes.map((node) => {
           const representative = node.members[0];
@@ -104,10 +104,10 @@ export function SchematicMap({ records, selectedId, onSelect }: SchematicMapProp
               onKeyDown={(e) => keyActivate(e, representative.id)}
               tabIndex={0}
               role="button"
-              aria-label={node.members.length > 1 ? `点位簇（含 ${node.members.length} 个点），点击选中 ${representative.id}` : `点位 ${representative.id}`}
+              aria-label={node.members.length > 1 ? `点位簇（含 ${node.members.length} 个点），点击查看` : '打卡位置'}
               style={{ cursor: 'pointer' }}
             >
-              {selectedHere && <circle cx={node.x} cy={node.y} r={17} fill="none" stroke="#1d352c" strokeWidth={2.5} />}
+              {selectedHere && <circle cx={node.x} cy={node.y} r={17} fill="none" stroke="var(--ink)" strokeWidth={2.5} />}
               <circle
                 cx={node.x}
                 cy={node.y}
@@ -116,7 +116,7 @@ export function SchematicMap({ records, selectedId, onSelect }: SchematicMapProp
                 stroke="#f7f5ef"
                 strokeWidth={1.5}
               >
-                <title>{node.members.length > 1 ? `聚合示意 ${node.members.length} 点，点击定位 ${representative.id}` : `${representative.id}（${representative.coordinate_system}）`}</title>
+                <title>{node.members.length > 1 ? `共 ${node.members.length} 个点位` : '打卡位置'}</title>
               </circle>
               {node.members.length > 1 && (
                 <text x={node.x} y={node.y + 3.5} textAnchor="middle" fontSize="10" fill="#fffdf9" pointerEvents="none">

@@ -5,9 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEMO_RECORDS } from '../src/data/demo-records';
 
-const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/web');
-fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
-
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'waypoint-e2e-'));
 
 function writeFixture(name: string, content: string): string {
@@ -59,50 +56,33 @@ function watchPageErrors(page: Page): string[] {
   return errors;
 }
 
-test.beforeAll(() => {
-  // Ensure sample export package on public/ matches built-in demo records.
-  expect(DEMO_RECORDS.length).toBe(36);
+async function importFixtures(page: Page) {
+  const records = DEMO_RECORDS.map(record => ({ ...record, source: 'watch_gnss' }));
+  await page.getByTestId('open-import-btn').click();
+  await page.getByTestId('import-file-input').setInputFiles(writeFixture('fixtures.json', JSON.stringify(records)));
+  await page.getByTestId('import-confirm').click();
+  await page.getByTestId('import-done').click();
+}
+
+test('UI-01 首次跟随系统，切换主题后刷新仍保留选择', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openCleanPage(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: '切换到明亮模式' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: '切换到夜晚模式' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-test('UI-01 首次打开默认 Demo 模式，数据与时间线/统计/地图数量一致且有 DEMO 标签', async ({ page }) => {
-  const errors = watchPageErrors(page);
+test('UI-02 初次打开显示空白足迹和扫码入口', async ({ page }) => {
   await openCleanPage(page);
-
-  await expect(page.getByTestId('demo-banner')).toBeVisible();
-  await expect(page.getByTestId('mode-demo')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('stat-total')).toHaveText('36');
-  await expect(page.getByTestId('stat-cities')).toHaveText('18');
-  await expect(page.locator('.lit-area')).toHaveCount(18);
-  await expect(page.getByTestId('city-row')).toHaveCount(18);
-  const mapBox = await page.getByTestId('city-map').boundingBox();
-  expect(mapBox!.height).toBeLessThanOrEqual(900);
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-01-demo-atlas-desktop.png') });
-  await page.getByRole('button', { name: /北京市，打卡/ }).click();
-  await expect(page.getByTestId('timeline-item')).toHaveCount(4);
-  await page.locator('.record-dot').first().click();
-  await expect(page.getByTestId('detail-id')).toBeVisible();
-  await page.getByTestId('detail-close').click();
-  await page.getByRole('button', { name: '回到全国' }).click();
-  await page.getByTestId('header-nav-timeline').click();
-  await expect(page.getByTestId('timeline-item')).toHaveCount(36);
-  await expect(page.getByTestId('timeline-item').first()).toContainText('DEMO');
-  await page.getByTestId('point-view').click();
-  await expect(page.getByTestId('map-point-count')).toHaveText('地图点位：36 个');
-  await waitForMapLayers(page);
-  expect(errors).toEqual([]);
-});
-
-test('UI-02 切换到导入数据模式：空数据显示引导导入空态，不展示虚构点位', async ({ page }) => {
-  await openCleanPage(page);
-  await page.getByTestId('mode-imported').click();
-  await expect(page.getByTestId('imported-banner')).toBeVisible();
-  await expect(page.getByTestId('stat-total')).toHaveText('0');
   await expect(page.getByTestId('map-empty')).toBeVisible();
-  await expect(page.getByTestId('timeline-empty')).toBeVisible();
-  await expect(page.getByTestId('stat-first')).toHaveText('—');
-  await expect(page.getByTestId('stat-latest')).toHaveText('—');
-
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-02-empty-imported-state.png') });
+  await expect(page.getByTestId('stat-total')).toHaveText('0');
+  await expect(page.locator('.lit-area')).toHaveCount(0);
+  await page.getByTestId('open-import-btn').click();
+  await expect(page.getByTestId('scan-watch')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/DEMO|示例|粘贴|localStorage/);
 });
 
 test('UI-03 JSON 导入成功（数组格式 + 导出包格式）：一次性更新地图、时间线、统计并保留原始值', async ({ page }) => {
@@ -123,32 +103,28 @@ test('UI-03 JSON 导入成功（数组格式 + 导出包格式）：一次性更
   await expect(page.getByTestId('report-invalid')).toHaveText('0');
   await expect(page.getByTestId('report-imported')).toHaveText('3');
   // Nothing committed before confirmation
-  await expect(page.getByTestId('app-root')).toHaveAttribute('data-mode', 'demo');
-  await expect(page.getByTestId('mode-imported')).toContainText('0');
+  await expect(page.getByTestId('stat-total')).toContainText('0');
 
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-03-import-preview-clean.png') });
   await page.getByTestId('import-confirm').click();
   await expect(page.getByTestId('import-success')).toBeVisible();
   await page.getByTestId('import-done').click();
 
-  await expect(page.getByTestId('app-root')).toHaveAttribute('data-mode', 'imported');
   await expect(page.getByTestId('stat-total')).toHaveText('3');
   await expect(page.getByTestId('stat-cities')).toHaveText('2');
   await page.getByTestId('header-nav-timeline').click();
   await expect(page.getByTestId('timeline-item')).toHaveCount(3);
 
-  // Select first imported row in timeline -> detail shows raw values + extra fields + 暂无数据 for null
-  const timelineItem = page.locator('[data-testid="timeline-item"][data-record-id="wp-e2e-001"]');
-  await timelineItem.click();
-  await expect(page.getByTestId('detail-id')).toHaveText('wp-e2e-001');
-  await expect(page.getByTestId('detail-lat')).toContainText('39.908823');
-  await expect(page.getByTestId('detail-lng')).toContainText('116.39747');
-  await expect(page.getByTestId('detail-accuracy')).toHaveText('暂无数据');
-  await expect(page.getByTestId('record-detail')).toContainText('note');
-  await expect(page.getByTestId('record-detail')).toContainText('未来备注扩展字段');
-  await page.waitForTimeout(600);
-
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-04-imported-selected-detail.png') });
+  await page.locator('[data-record-id="wp-e2e-001"]').click();
+  const detail = page.getByTestId('record-detail');
+  await expect(detail).toContainText('39.908823');
+  await expect(detail).toContainText('116.39747');
+  await expect(detail).not.toContainText(/wp-e2e|note|暂无数据|WGS84/);
+  await page.getByTestId('open-import-btn').click();
+  const pending = page.waitForEvent('download');
+  await page.getByTestId('export-imported-btn').click();
+  const pkg = JSON.parse(fs.readFileSync(await (await pending).path(), 'utf8'));
+  expect(pkg.records).toEqual(records);
+  await page.getByTestId('import-close').click();
 
   // Import Format B waypoint-export package with metadata.id_origins
   const pkgFile = writeFixture('waypoint-package.json', JSON.stringify({
@@ -167,19 +143,15 @@ test('UI-03 JSON 导入成功（数组格式 + 导出包格式）：一次性更
 
   await page.getByTestId('header-nav-timeline').click();
   await page.locator('[data-testid="timeline-item"][data-record-id="wp-e2e-003"]').click();
-  await expect(page.getByTestId('detail-cs')).toHaveText('UNKNOWN');
-  await expect(page.getByTestId('detail-unknown-warning')).toBeVisible();
-
-  await page.getByTestId('detail-close').click();
+  await expect(page.getByTestId('record-detail')).toContainText('位置仅供参考');
+  await page.getByRole('button', { name: '关闭详情' }).click();
   await page.locator('[data-testid="timeline-item"][data-record-id="wp-legacy-5-1798536600000"]').click();
-  await expect(page.getByTestId('detail-id-origin')).toContainText('兼容生成 ID');
-
+  await expect(page.getByTestId('record-detail')).toContainText('25.0389');
   expect(errors).toEqual([]);
 });
 
 test('UI-04 JSON 格式错误、未知版本与空文件均有明确错误且不写入数据', async ({ page }) => {
   await openCleanPage(page);
-  await page.getByTestId('mode-imported').click();
 
   const badFile = writeFixture('broken.json', '{ "records": [ this is not json ');
   await page.getByTestId('open-import-btn').click();
@@ -187,16 +159,13 @@ test('UI-04 JSON 格式错误、未知版本与空文件均有明确错误且不
   await expect(page.getByTestId('import-error')).toBeVisible();
   await expect(page.getByTestId('import-error')).toContainText('JSON 语法错误');
   await expect(page.getByTestId('import-confirm')).toHaveCount(0);
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-05-import-error-report.png') });
   await page.getByTestId('import-cancel').click();
   await expect(page.getByTestId('stat-total')).toHaveText('0');
 
-  // Unsupported version via paste box
   await page.getByTestId('open-import-btn').click();
-  await page.getByTestId('paste-summary').click();
-  await page.getByTestId('import-paste-text').fill(JSON.stringify({ format: 'waypoint-export', version: 2, records: [] }));
-  await page.getByTestId('import-paste-btn').click();
-  await expect(page.getByTestId('import-error')).toContainText('version');
+  const unsupported = JSON.stringify({ format: 'waypoint-export', version: 2, records: [] });
+  await page.getByTestId('import-file-input').setInputFiles(writeFixture('version.json', unsupported));
+  await expect(page.getByTestId('import-error')).toContainText('备份版本');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('import-dialog')).toBeHidden();
 
@@ -206,7 +175,7 @@ test('UI-04 JSON 格式错误、未知版本与空文件均有明确错误且不
   await page.getByTestId('import-file-input').setInputFiles(emptyFile);
   await expect(page.getByTestId('import-error')).toContainText('文件为空');
   await page.getByTestId('import-close').click();
-  await expect(page.getByTestId('mode-imported')).toContainText('0');
+  await expect(page.getByTestId('stat-total')).toContainText('0');
 });
 
 test('UI-05 全部是无效记录时逐条给出原因、0 条入库', async ({ page }) => {
@@ -227,11 +196,11 @@ test('UI-05 全部是无效记录时逐条给出原因、0 条入库', async ({ 
   await expect(page.getByTestId('report-invalid-list')).toContainText('(0, 0)');
   await expect(page.getByTestId('report-invalid-list')).toContainText('纬度超出范围');
   await expect(page.getByTestId('report-invalid-list')).toContainText('id 缺失');
-  await page.getByTestId('import-confirm').click();
-  await page.getByTestId('import-done').click();
+  await expect(page.getByTestId('import-confirm')).toHaveCount(0);
+  await page.getByTestId('import-cancel').click();
 
   await expect(page.getByTestId('stat-total')).toHaveText('0');
-  await expect(page.getByTestId('timeline-empty')).toBeVisible();
+  await expect(page.getByTestId('map-empty')).toBeVisible();
 });
 
 test('UI-06 重复导入同一文件不累加；同 ID 冲突保留原记录并在报告中提示', async ({ page }) => {
@@ -250,8 +219,8 @@ test('UI-06 重复导入同一文件不累加；同 ID 冲突保留原记录并�
   await page.getByTestId('import-file-input').setInputFiles(file);
   await expect(page.getByTestId('report-duplicates')).toHaveText('2');
   await expect(page.getByTestId('report-imported')).toHaveText('0');
-  await page.getByTestId('import-confirm').click();
-  await page.getByTestId('import-done').click();
+  await expect(page.getByTestId('import-confirm')).toHaveCount(0);
+  await page.getByTestId('import-cancel').click();
   await expect(page.getByTestId('stat-total')).toHaveText('2');
 
   // Same ID different content -> conflict kept
@@ -262,18 +231,17 @@ test('UI-06 重复导入同一文件不累加；同 ID 冲突保留原记录并�
   await page.getByTestId('import-file-input').setInputFiles(conflictFile);
   await expect(page.getByTestId('report-conflicts')).toHaveText('1');
   await expect(page.getByTestId('report-conflict-list')).toContainText('已保留现有记录，未覆盖');
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-06-duplicate-and-conflict-report.png') });
-  await page.getByTestId('import-confirm').click();
-  await page.getByTestId('import-done').click();
+  await expect(page.getByTestId('import-confirm')).toHaveCount(0);
+  await page.getByTestId('import-cancel').click();
 
   await expect(page.getByTestId('stat-total')).toHaveText('2');
   await expect(page.getByTestId('stat-cities')).toHaveText('1');
   await page.getByTestId('header-nav-timeline').click();
   await page.locator('[data-testid="timeline-item"][data-record-id="wp-dup-1"]').click();
-  await expect(page.getByTestId('detail-lat')).toContainText('39.914417'); // original coordinate preserved
+  await expect(page.getByTestId('record-detail')).toContainText('39.914417'); // original coordinate preserved
 });
 
-test('UI-07 刷新页面后导入数据与当前模式恢复；Demo 与导入数据互不污染', async ({ page }) => {
+test('UI-07 刷新页面后导入数据恢复', async ({ page }) => {
   await openCleanPage(page);
   const file = writeFixture('persist-me.json', JSON.stringify([
     makeRecord('wp-persist-a', { latitude: 36.0671, longitude: 120.3826 }),
@@ -286,18 +254,20 @@ test('UI-07 刷新页面后导入数据与当前模式恢复；Demo 与导入数
   await expect(page.getByTestId('stat-total')).toHaveText('2');
 
   await page.reload();
-  await expect(page.getByTestId('app-root')).toHaveAttribute('data-mode', 'imported');
   await expect(page.getByTestId('stat-total')).toHaveText('2');
   await expect(page.getByTestId('city-row')).toHaveCount(2);
   await page.getByTestId('header-nav-timeline').click();
   await expect(page.getByTestId('timeline-item')).toHaveCount(2);
   await expect(page.getByTestId('demo-banner')).toHaveCount(0);
 
-  // Switch to Demo: imported data untouched, switching back restores 2
-  await page.getByTestId('mode-demo').click();
-  await expect(page.getByTestId('stat-total')).toHaveText('36');
-  await page.getByTestId('mode-imported').click();
-  await expect(page.getByTestId('stat-total')).toHaveText('2');
+});
+
+test.beforeEach(async ({ page }, testInfo) => {
+  if (/UI-0[89]/.test(testInfo.title)) {
+    await page.route('**/styles/liberty', route => route.fulfill({
+      json: { version: 8, sources: {}, layers: [], glyphs: 'https://example.invalid/{fontstack}/{range}.pbf' }
+    }));
+  }
 });
 
 test('UI-08 点击地图 marker（画布点位）打开对应记录详情', async ({ page }) => {
@@ -333,12 +303,12 @@ test('UI-08 点击地图 marker（画布点位）打开对应记录详情', asyn
   await page.mouse.click(target.x, target.y);
 
   await expect(page.getByTestId('record-detail')).toHaveAttribute('data-record-id', 'wp-marker-other');
-  await expect(page.getByTestId('detail-id')).toHaveText('wp-marker-other');
 });
 
 test('UI-09 点击时间线记录联动地图定位并同步选中态', async ({ page }) => {
   await openCleanPage(page);
-  const targetId = DEMO_RECORDS[10].id; // Hangzhou item
+  await importFixtures(page);
+  const targetId = DEMO_RECORDS[10].id;
   const targetCoord = DEMO_RECORDS[10];
   await page.getByTestId('header-nav-timeline').click();
   await page.locator(`[data-testid="timeline-item"][data-record-id="${targetId}"]`).click();
@@ -359,7 +329,8 @@ test('UI-09 点击时间线记录联动地图定位并同步选中态', async ({
 
 test('UI-10 日期筛选同步更新统计、时间线和地图点位，可一键恢复全部记录', async ({ page }) => {
   await openCleanPage(page);
-  const targetDay = localDateKey(DEMO_RECORDS[14].recorded_at); // Hangzhou date
+  await importFixtures(page);
+  const targetDay = localDateKey(DEMO_RECORDS[16].recorded_at); // Hangzhou date
   const expectedCount = DEMO_RECORDS.filter((r) => localDateKey(r.recorded_at) === targetDay).length;
   expect(expectedCount).toBeGreaterThan(0);
   expect(expectedCount).toBeLessThan(DEMO_RECORDS.length);
@@ -384,7 +355,7 @@ test('UI-10 日期筛选同步更新统计、时间线和地图点位，可一�
   await expect(page.getByTestId('filter-error')).toHaveCount(0);
 });
 
-test('UI-11 清空浏览器本地数据需二次确认，取消不清空、确认后清空且不影响 Demo', async ({ page }) => {
+test('UI-11 清空浏览器本地数据需二次确认，取消不清空、确认后清空', async ({ page }) => {
   await openCleanPage(page);
   const file = writeFixture('to-clear.json', JSON.stringify([makeRecord('wp-clear-1')]));
   await page.getByTestId('open-import-btn').click();
@@ -397,7 +368,7 @@ test('UI-11 清空浏览器本地数据需二次确认，取消不清空、确�
   await page.getByTestId('clear-data-btn').click();
   await expect(page.getByTestId('clear-confirm-box')).toBeVisible();
   await page.getByTestId('clear-cancel').click();
-  await expect(page.getByTestId('mode-imported')).toContainText('1');
+  await expect(page.getByTestId('stat-total')).toContainText('1');
   await page.getByTestId('import-close').click();
   await expect(page.getByTestId('stat-total')).toHaveText('1');
 
@@ -411,14 +382,13 @@ test('UI-11 清空浏览器本地数据需二次确认，取消不清空、确�
   await page.reload();
   await expect(page.getByTestId('stat-total')).toHaveText('0');
 
-  await page.getByTestId('mode-demo').click();
-  await expect(page.getByTestId('stat-total')).toHaveText('36');
 });
 
 test('UI-12 地图底图服务加载失败时降级为无底图示意视图，页面不崩溃且点位/时间线可用', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.route(/tiles\.openfreemap\.org|demotiles\.maplibre\.org/, (route) => route.abort());
   await openCleanPage(page);
+  await importFixtures(page);
   await expect(page.getByTestId('city-map')).toBeVisible();
   await page.getByTestId('point-view').click();
   await expect(page.getByTestId('map-fallback-banner')).toBeVisible({ timeout: 25_000 });
@@ -429,7 +399,6 @@ test('UI-12 地图底图服务加载失败时降级为无底图示意视图，�
   await page.getByTestId('schematic-point').nth(3).click();
   const selectedOnFallback = await page.getByTestId('record-detail').getAttribute('data-record-id');
   expect(selectedOnFallback).toBeTruthy();
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-07-map-service-failure-fallback.png') });
   expect(errors).toEqual([]);
 });
 
@@ -438,10 +407,9 @@ test('UI-13 手机窄屏（390×844）布局无横向溢出，可完成导入、
   await openCleanPage(page);
 
   await expect(page.getByTestId('city-map')).toBeVisible();
-  await expect(page.getByTestId('stat-cities')).toHaveText('18');
+  await expect(page.getByTestId('stat-cities')).toHaveText('0');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-08-mobile-atlas.png'), fullPage: true });
 
   // Import via mobile UI
   await page.getByTestId('open-import-btn').click();
@@ -453,7 +421,6 @@ test('UI-13 手机窄屏（390×844）布局无横向溢出，可完成导入、
   await page.getByTestId('import-confirm').click();
   await page.getByTestId('import-done').click();
   await expect(page.getByTestId('stat-cities')).toHaveText('2');
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-09-mobile-imported-map.png'), fullPage: true });
 
   await page.getByTestId('header-nav-timeline').click();
   await expect(page.getByTestId('timeline-item')).toHaveCount(2);
@@ -461,15 +428,12 @@ test('UI-13 手机窄屏（390×844）布局无横向溢出，可完成导入、
   const mapBox = await page.getByTestId('city-map').boundingBox();
   const firstItemBox = await page.getByTestId('timeline-item').first().boundingBox();
   expect(firstItemBox!.y).toBeGreaterThanOrEqual(mapBox!.y + mapBox!.height - 1);
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-10-mobile-timeline.png'), fullPage: true });
 
   await page.locator('[data-testid="timeline-item"][data-record-id="wp-mobile-1"]').click();
   await expect(page.getByTestId('map-region')).toBeVisible();
-  await expect(page.getByTestId('detail-id')).toHaveText('wp-mobile-1');
-  await expect(page.getByTestId('detail-altitude')).toHaveText('32 m');
+  await expect(page.getByTestId('record-detail')).toContainText('32 米');
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(400);
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'web-11-mobile-record-detail.png'), fullPage: true });
 
   const overflowAfter = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflowAfter).toBeLessThanOrEqual(1);

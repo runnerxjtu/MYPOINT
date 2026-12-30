@@ -69,6 +69,11 @@ export function buildMergePlan(
       continue;
     }
 
+    if (result.record.source === 'demo_simulated') {
+      report.invalidCount += 1;
+      report.invalidItems.push({ index, reason: '已跳过旧版演示记录' });
+      continue;
+    }
     report.validCount += 1;
     const incoming = result.record;
     const existing = byId.get(incoming.id);

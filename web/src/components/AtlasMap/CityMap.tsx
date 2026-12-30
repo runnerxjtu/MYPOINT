@@ -8,11 +8,11 @@ import type { Atlas, City, Point, Visit } from '../../map/cities';
 const BaseMap = memo(function BaseMap({ atlas }: { atlas: Atlas }) {
   return (
     <g className="base-geography" pointerEvents="none">
-      <path d={atlas.land} fill="#141f2d" stroke="#243143" />
-      <path d={atlas.borders} fill="none" stroke="#2b384b" />
-      <path d={atlas.provinces} fill="#202f43" />
-      {atlas.cities.map(city => <path key={city.code} d={city.outline} fill="none" stroke="#314257" strokeWidth=".65" />)}
-      <path d={atlas.provinces} stroke="#4a6078" fill="none" strokeWidth="1.1" />
+      <path d={atlas.land} fill="var(--land)" stroke="var(--coast)" />
+      <path d={atlas.borders} fill="none" stroke="var(--border)" />
+      <path d={atlas.provinces} fill="var(--province)" />
+      {atlas.cities.map(city => <path key={city.code} d={city.outline} fill="none" stroke="var(--city-line)" strokeWidth=".65" />)}
+      <path d={atlas.provinces} stroke="var(--province-line)" fill="none" strokeWidth="1.1" />
     </g>
   );
 });

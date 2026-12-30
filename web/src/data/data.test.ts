@@ -124,7 +124,7 @@ describe('JSON import format & limits (4.2, 4.3)', () => {
 
     const v2 = parseImportText(JSON.stringify({ format: 'waypoint-export', version: 2, records: [] }));
     expect(v2.ok).toBe(false);
-    if (!v2.ok) expect(v2.error).toContain('version');
+    if (!v2.ok) expect(v2.error).toContain('备份版本');
 
     const missingRecords = parseImportText(JSON.stringify({ format: 'waypoint-export', version: 1 }));
     expect(missingRecords.ok).toBe(false);

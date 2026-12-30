@@ -29,7 +29,6 @@ export function AtlasMap({
 }: AtlasMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const adapterRef = useRef<InteractiveMapAdapter | null>(null);
-  const maplibreRef = useRef<MapLibreMapAdapter | null>(null);
   const onSelectRef = useRef(onSelectFromMap);
   onSelectRef.current = onSelectFromMap;
 
@@ -52,13 +51,12 @@ export function AtlasMap({
           else setWarning(message);
         }
       });
-    } catch (err) {
-      setFatalError(`地图初始化失败（WebGL 或地图库不可用）：${err instanceof Error ? err.message : String(err)}。已切换为无底图示意点位视图。`);
+    } catch {
+      setFatalError('底图暂时无法显示。');
       return;
     }
 
     adapterRef.current = adapter;
-    maplibreRef.current = adapter;
     setMapReadyTick((n) => n + 1);
     if (import.meta.env.DEV) {
       (window as unknown as { __waypointMapLibre?: unknown }).__waypointMapLibre = adapter.getMapInstanceForDebug();
@@ -67,7 +65,6 @@ export function AtlasMap({
     return () => {
       adapter?.destroy();
       adapterRef.current = null;
-      maplibreRef.current = null;
       if (import.meta.env.DEV) {
         delete (window as unknown as { __waypointMapLibre?: unknown }).__waypointMapLibre;
       }
@@ -114,7 +111,7 @@ export function AtlasMap({
         <div className="map-toolbar-left">
           <span className="map-count-badge" data-testid="map-point-count">地图点位：{records.length} 个</span>
           {unknownCount > 0 && (
-            <span className="map-unknown-badge" data-testid="map-unknown-badge">含 {unknownCount} 个 UNKNOWN 坐标系点</span>
+            <span className="map-unknown-badge" data-testid="map-unknown-badge">{unknownCount} 个位置仅供参考</span>
           )}
         </div>
         <div className="map-toolbar-actions">
@@ -131,7 +128,7 @@ export function AtlasMap({
 
       {fatalError && (
         <div className="map-fallback-banner" role="status" data-testid="map-fallback-banner">
-          <span>{fatalError}（下方散点仅按原始经纬度等比排列，<strong>不是真实地图底图</strong>。）</span>
+          <span>{fatalError}下方显示相对位置。</span>
         </div>
       )}
       {warning && !fatalError && (
@@ -155,13 +152,13 @@ export function AtlasMap({
         {records.length === 0 && (
           <div className="map-empty-overlay" data-testid="map-empty">
             <strong>当前范围暂无打卡点</strong>
-            <span>请导入本地 JSON 记录或调整日期筛选；不会展示虚构的默认位置。</span>
+            <span>请导入记录或调整日期范围。</span>
           </div>
         )}
 
         <div className="map-legend" aria-label="图例">
-          <span><i className="legend-dot legend-wgs" /> WGS84</span>
-          <span><i className="legend-dot legend-unknown" /> UNKNOWN（未标定）</span>
+          <span><i className="legend-dot legend-wgs" /> 打卡位置</span>
+          <span><i className="legend-dot legend-unknown" /> 参考位置</span>
           <span><i className="legend-cluster" /> 聚合点</span>
         </div>
       </div>

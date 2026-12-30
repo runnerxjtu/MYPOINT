@@ -31,9 +31,8 @@ export function parseImportText(text: string, byteLength?: number): ParseImportR
   let root: unknown;
   try {
     root = JSON.parse(text);
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: `JSON 语法错误，无法解析：${detail}` };
+  } catch {
+    return { ok: false, error: 'JSON 语法错误，请重新选择完整的备份文件。' };
   }
 
   if (Array.isArray(root)) {
@@ -47,28 +46,28 @@ export function parseImportText(text: string, byteLength?: number): ParseImportR
   }
 
   if (!root || typeof root !== 'object') {
-    return { ok: false, error: 'JSON 根节点必须是记录数组或 waypoint-export 导出包对象。' };
+    return { ok: false, error: '请选择有效的足迹备份文件。' };
   }
 
   const obj = root as Record<string, unknown>;
   if (obj.format !== undefined && obj.format !== EXPORT_FORMAT) {
-    return { ok: false, error: `不支持的导出格式 format="${String(obj.format)}"（期望 "${EXPORT_FORMAT}"）。` };
+    return { ok: false, error: '不支持的导出格式，请选择 WAYPOINT 备份。' };
   }
 
   if (obj.format === EXPORT_FORMAT) {
     if (obj.version !== EXPORT_VERSION) {
       return {
         ok: false,
-        error: `不支持的导出包版本 version=${String(obj.version ?? '缺失')}（当前仅支持 version: 1）。`
+        error: '暂不支持这个备份版本。'
       };
     }
     if (!Array.isArray(obj.records)) {
-      return { ok: false, error: '导出包缺少有效的 records 数组字段。' };
+      return { ok: false, error: '备份中缺少有效的记录列表。' };
     }
     if (obj.records.length > MAX_IMPORT_ITEMS) {
       return {
         ok: false,
-        error: `records 条数 ${obj.records.length} 超过单次导入上限（${MAX_IMPORT_ITEMS.toLocaleString()} 条）。`
+        error: `记录条数 ${obj.records.length} 超过单次导入上限（${MAX_IMPORT_ITEMS.toLocaleString()} 条）。`
       };
     }
 
@@ -94,9 +93,5 @@ export function parseImportText(text: string, byteLength?: number): ParseImportR
     };
   }
 
-  if ('records' in obj) {
-    return { ok: false, error: '对象包含 records 字段，但缺少 format: "waypoint-export" 标识。' };
-  }
-
-  return { ok: false, error: '无法识别的 JSON 结构：请提供记录数组或 waypoint-export v1 导出包。' };
+  return { ok: false, error: '无法识别文件，请选择 WAYPOINT 备份。' };
 }

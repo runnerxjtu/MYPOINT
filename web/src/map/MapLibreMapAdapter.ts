@@ -88,21 +88,19 @@ export class MapLibreMapAdapter implements InteractiveMapAdapter {
       }
     });
 
-    this.map.on('error', (event) => {
+    this.map.on('error', () => {
       if (this.destroyed) return;
-      const msg = event?.error?.message || '未知地图错误';
-      // Style itself failed to load -> fatal for base map, fall back to schematic view.
       if (!this.styleReady) {
-        this.onError(`地图底图样式加载失败（${msg}）。已切换为无底图示意点位视图。`, true);
+        this.onError('底图加载失败。', true);
       } else {
-        this.onError(`底图瓦片或资源加载异常（${msg}）。点位图层与时间线不受影响。`, false);
+        this.onError('部分地图内容加载失败，请检查网络。', false);
       }
     });
 
     // Safety net: if network hangs and style never becomes ready in 15s, warn + fallback.
     this.styleTimeout = window.setTimeout(() => {
       if (!this.destroyed && !this.styleReady) {
-        this.onError('地图底图加载超时，已切换为无底图示意点位视图。', true);
+        this.onError('底图加载超时。', true);
       }
     }, 15000);
   }

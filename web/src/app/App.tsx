@@ -1,21 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ImportReport, WaypointRecord } from '../data/schema';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import type { WaypointRecord } from '../data/schema';
 import { computeStats, filterRecordsByDate, isInvalidDateRange } from '../data/query';
 import type { DateFilter } from '../data/query';
-import type { DataMode, StoredImportState } from '../services/storage';
+import type { StoredImportState } from '../services/storage';
 import {
   clearImportedState,
-  loadDataMode,
   loadImportedState,
-  saveDataMode,
   saveImportedState
 } from '../services/storage';
-import { DemoDataSource } from '../services/demo-source';
+import { ThemeButton } from './ThemeButton';
 import { Statistics } from '../components/Statistics/Statistics';
 import { Timeline } from '../components/Timeline/Timeline';
 import { RecordDetail } from '../components/RecordDetail/RecordDetail';
 import { ImportPanel } from '../components/ImportPanel/ImportPanel';
-import { AtlasMap } from '../components/AtlasMap/AtlasMap';
 import type { FocusRequest } from '../components/AtlasMap/AtlasMap';
 
 import { CityMap } from '../components/AtlasMap/CityMap';
@@ -23,11 +20,12 @@ import { groupVisits, prepareAtlas } from '../map/cities';
 import type { Atlas, City } from '../map/cities';
 import { formatLocalDate } from '../utils/format';
 
+const AtlasMap = lazy(async () => {
+  const module = await import('../components/AtlasMap/AtlasMap');
+  return { default: module.AtlasMap };
+});
+
 export function App() {
-  const demoSource = useMemo(() => new DemoDataSource(), []);
-  const [mode, setMode] = useState<DataMode>(() => loadDataMode());
-  const [demoRecords, setDemoRecords] = useState<WaypointRecord[]>([]);
-  const [demoLoading, setDemoLoading] = useState(true);
   const [importedState, setImportedState] = useState<StoredImportState>(() => loadImportedState());
 
   const [filter, setFilter] = useState<DateFilter>({ startDate: '', endDate: '' });
@@ -37,7 +35,7 @@ export function App() {
   const focusCounterRef = useRef(0);
 
   const [importOpen, setImportOpen] = useState(false);
-  const [toast, setToast] = useState<{ kind: 'success' | 'info' | 'error'; text: string } | null>(null);
+  const [toast, setToast] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
   const [view, setView] = useState<'cities' | 'points'>('cities');
   const [city, setCity] = useState<City | null>(null);
   const [timeline, setTimeline] = useState(false);
@@ -49,7 +47,7 @@ export function App() {
 
   useEffect(() => {
     layout.current?.scrollTo(0, 0);
-  }, [city, view, selectedId, mode]);
+  }, [city, view, selectedId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,17 +64,15 @@ export function App() {
   }, [attempt]);
 
   useEffect(() => {
-    let cancelled = false;
-    demoSource.getRecords().then((records) => {
-      if (!cancelled) {
-        setDemoRecords(records);
-        setDemoLoading(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [demoSource]);
+    if (!toast || toast.kind === 'error') return;
+    const timer = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
-  const baseRecords = mode === 'demo' ? demoRecords : importedState.records;
+  const baseRecords = useMemo(
+    () => importedState.records.filter(record => record.source !== 'demo_simulated'),
+    [importedState.records]
+  );
   const filterActive = Boolean(filter.startDate || filter.endDate);
   const rangeInvalid = isInvalidDateRange(filter);
 
@@ -116,17 +112,6 @@ export function App() {
     setDatesOpen(false);
   }
 
-  function handleModeChange(next: DataMode) {
-    if (mode === next) return;
-    setMode(next);
-    saveDataMode(next);
-    resetSelection();
-    setFilter({ startDate: '', endDate: '' });
-    setFitNonce((n) => n + 1);
-    setDatesOpen(false);
-    setToast(null);
-  }
-
   function handleFilterChange(part: Partial<DateFilter>) {
     setFilter((prev) => ({ ...prev, ...part }));
     resetSelection();
@@ -155,8 +140,7 @@ export function App() {
 
   function handleImportCommit(
     records: WaypointRecord[],
-    idOrigins: Record<string, string>,
-    report: ImportReport
+    idOrigins: Record<string, string>
   ): boolean {
     const saved = saveImportedState({ records, idOrigins });
     if (!saved.ok) {
@@ -166,30 +150,27 @@ export function App() {
     setDatesOpen(false);
     setView('cities');
     setImportedState({ records, idOrigins });
-    setMode('imported');
-    saveDataMode('imported');
     setFilter({ startDate: '', endDate: '' });
     resetSelection();
     setTimeline(false);
     setFitNonce((n) => n + 1);
-    setToast({
-      kind: 'success',
-      text: `导入成功：已新增 ${report.importedCount} 条并保存到浏览器本地（重复跳过 ${report.duplicateCount} 条，冲突保留 ${report.conflictCount} 条，无效 ${report.invalidCount} 条）。`
-    });
+    setToast(null);
     return true;
   }
 
   function handleClearImported() {
-    clearImportedState();
+    if (!clearImportedState()) {
+      setToast({ kind: 'error', text: '清空失败，请检查浏览器的存储权限。' });
+      setImportOpen(false);
+      return;
+    }
     setImportedState({ records: [], idOrigins: {} });
-    setMode('imported');
-    saveDataMode('imported');
     setFilter({ startDate: '', endDate: '' });
     resetSelection();
     setDatesOpen(false);
     setImportOpen(false);
     setFitNonce((n) => n + 1);
-    setToast({ kind: 'info', text: '已清空当前浏览器中的导入数据（Demo 数据与手表本地记录未受影响）。' });
+    setToast({ kind: 'info', text: '已清空本机记录' });
   }
 
   const placeNames = useMemo(() => {
@@ -208,7 +189,7 @@ export function App() {
   }
 
   return (
-    <div className="app-shell" data-testid="app-root" data-mode={mode}>
+    <div className="app-shell" data-testid="app-root">
       <header className="topbar">
         <div className="brand">
           <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
@@ -229,14 +210,7 @@ export function App() {
           </button>
         </nav>
         <div className="actions">
-          <div className="source-switch" role="group" aria-label="数据来源">
-            <button aria-pressed={mode === 'demo'} onClick={() => handleModeChange('demo')} data-testid="mode-demo">
-              <span data-testid={mode === 'demo' ? 'demo-banner' : undefined}>示例数据</span>
-            </button>
-            <button aria-pressed={mode === 'imported'} onClick={() => handleModeChange('imported')} data-testid="mode-imported">
-              <span data-testid={mode === 'imported' ? 'imported-banner' : undefined}>我的记录 {importedState.records.length}</span>
-            </button>
-          </div>
+          <ThemeButton />
           <button className="btn btn-primary" onClick={() => setImportOpen(true)} data-testid="open-import-btn">
             <svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6" /></svg>
             导入<span>记录</span>
@@ -254,8 +228,10 @@ export function App() {
       <main ref={layout} className="atlas-layout">
         <div className="map-column">
           {view === 'points' ? (
-            <AtlasMap records={rows} selectedId={selectedId} onSelectFromMap={handleSelectFromMap}
-              focusRequest={focusRequest} fitNonce={fitNonce} unknownCount={visit ? 0 : stats.unknownCoordCount} />
+            <Suspense fallback={<div className="map-message">正在加载地图…</div>}>
+              <AtlasMap records={rows} selectedId={selectedId} onSelectFromMap={handleSelectFromMap}
+                focusRequest={focusRequest} fitNonce={fitNonce} unknownCount={visit ? 0 : stats.unknownCoordCount} />
+            </Suspense>
           ) : atlas ? (
             <CityMap atlas={atlas} visits={visits} selected={city} onChoose={chooseCity} onRecord={focusRecord} />
           ) : mapError ? (
@@ -263,28 +239,18 @@ export function App() {
               <button className="btn btn-secondary" onClick={() => { setMapError(false); setAttempt(n => n + 1); }}>重试</button>
             </div>
           ) : <div className="map-message">正在加载城市边界…</div>}
-          {view === 'cities' && atlas && !visits.length && !demoLoading && (
-            <div className="map-message" data-testid="map-empty">
-              {rangeInvalid ? '请调整日期范围' : filteredRecords.length ? '暂无匹配的国内城市' : '还没有点亮城市'}
-              {filteredRecords.length > 0
-                ? <button onClick={() => switchView('points')}>查看打卡点位 →</button>
-                : filterActive ? <button onClick={handleClearFilter}>清除筛选</button>
-                : <button onClick={() => setImportOpen(true)}>导入记录 →</button>}
-            </div>
-          )}
         </div>
 
         <aside className="sidebar">
           {selectedRecord ? (
-            <RecordDetail record={selectedRecord} onClearSelection={closeRecord} onOpenImport={() => setImportOpen(true)}
-              idOrigin={mode === 'imported' ? importedState.idOrigins[selectedRecord.id] : undefined} />
+            <RecordDetail record={selectedRecord} city={placeNames.get(selectedRecord.id)} onClearSelection={closeRecord} />
           ) : (
             <>
               <div className="summary">
                 <div className="heading">
                   {visit ? (
                     <button className="back" onClick={() => chooseCity(null)}>‹ 全国足迹</button>
-                  ) : <h1>{mode === 'demo' ? '示例足迹' : '我的足迹'}</h1>}
+                  ) : <h1>我的足迹</h1>}
                   <button className="date-button" aria-expanded={datesOpen} data-testid="date-toggle"
                     onClick={() => setDatesOpen(!datesOpen)}>
                     <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v5m10-5v5M3 11h18" /></svg>
@@ -318,10 +284,30 @@ export function App() {
                   </>
                 )}
               </div>
-              {showTimeline || !filteredRecords.length ? (
+              {showTimeline ? (
                 <Timeline records={rows} placeNames={placeNames} selectedId={selectedId} onSelect={focusRecord}
                   onOpenImport={() => setImportOpen(true)} onClearFilter={handleClearFilter} filterActive={filterActive}
                   hasAnyRecords={baseRecords.length > 0} />
+              ) : !atlas ? null : !visits.length ? (
+                <div className="city-empty" data-testid="map-empty">
+                  {filteredRecords.length ? (
+                    <>
+                      暂无匹配的国内城市
+                      <button onClick={() => switchView('points')}>查看打卡点位 →</button>
+                    </>
+                  ) : filterActive ? (
+                    <>
+                      {rangeInvalid ? '请调整日期范围' : '这段时间没有打卡'}
+                      <button onClick={handleClearFilter}>清除筛选</button>
+                    </>
+                  ) : (
+                    <>
+                      <strong>点亮你的第一座城市</strong>
+                      扫描手表二维码，或从备份恢复足迹。
+                      <button onClick={() => setImportOpen(true)}>导入记录 →</button>
+                    </>
+                  )}
+                </div>
               ) : (
                 <div className="city-list">
                   {visits.map(({ city: item, records }) => (
@@ -333,7 +319,7 @@ export function App() {
                   ))}
                 </div>
               )}
-              {!!atlas && !visit && unmatched > 0 && (
+              {!!atlas && !visit && view === 'cities' && visits.length > 0 && unmatched > 0 && (
                 <button className="unmatched" onClick={() => switchView('points')}>
                   {unmatched} 条未匹配城市{stats.unknownCoordCount > 0 && `（含 ${stats.unknownCoordCount} 条坐标系未知）`} ↗
                 </button>
@@ -344,7 +330,7 @@ export function App() {
       </main>
       <ImportPanel
         open={importOpen}
-        importedRecords={importedState.records}
+        importedRecords={baseRecords}
         importedIdOrigins={importedState.idOrigins}
         onClose={() => setImportOpen(false)}
         onCommit={handleImportCommit}

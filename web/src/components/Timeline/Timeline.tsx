@@ -51,7 +51,7 @@ export function Timeline({
               ? '尝试放宽日期范围，或查看全部时间的记录。'
               : hasAnyRecords
                 ? '当前列表为空，可调整日期筛选或重新导入。'
-                : '导入本地 JSON 导出包或记录数组，即可在地图与时间线上浏览您的打卡点。'}
+                : '扫描手表二维码或导入备份，查看打卡时间线。'}
           </p>
           {filterActive && (
             <button type="button" className="btn btn-secondary btn-small" onClick={onClearFilter} data-testid="empty-clear-filter">
@@ -59,7 +59,7 @@ export function Timeline({
             </button>
           )}
           <button type="button" className="btn btn-primary btn-small" onClick={onOpenImport} data-testid="empty-import-btn">
-            导入 JSON 文件
+            导入记录
           </button>
         </div>
       ) : (
@@ -70,7 +70,6 @@ export function Timeline({
               <ul className="timeline-items">
                 {group.items.map((rec) => {
                   const active = rec.id === selectedId;
-                  const isDemo = rec.source === 'demo_simulated';
                   return (
                     <li key={rec.id}>
                       <button
@@ -84,10 +83,7 @@ export function Timeline({
                         <div className="timeline-item-top">
                           <strong>{placeNames.get(rec.id) ?? '未归属城市'}</strong>
                           <span className="timeline-time">{formatLocalClock(rec.recorded_at)}</span>
-                          <span className={`cs-badge ${rec.coordinate_system === 'WGS84' ? 'cs-wgs' : 'cs-unknown'}`}>
-                            {rec.coordinate_system}
-                          </span>
-                          {isDemo && <span className="demo-mini-badge">DEMO</span>}
+                          {rec.coordinate_system === 'UNKNOWN' && <span className="cs-unknown">位置仅供参考</span>}
                         </div>
                         <div className="timeline-coords">
                           {formatCoordinate(rec.latitude, 'lat')} · {formatCoordinate(rec.longitude, 'lng')}

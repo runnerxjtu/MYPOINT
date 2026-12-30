@@ -19,12 +19,12 @@ export function Statistics({ stats, visits, unfilteredTotal, filterActive, ready
         <div><strong>{ready ? provinces.size : '—'}</strong>省级地区</div>
         <div><strong data-testid="stat-total">{stats.total}</strong>打卡次数</div>
       </div>
-      <div className="period">
+      {stats.total > 0 && <div className="period">
         {filterActive && <span data-testid="stat-filter-subnote">共 {unfilteredTotal} 条 · </span>}
         <span data-testid="stat-first">{stats.firstIso ? formatLocalDate(stats.firstIso) : '—'}</span>
         {' 至 '}
         <span data-testid="stat-latest">{stats.latestIso ? formatLocalDate(stats.latestIso) : '—'}</span>
-      </div>
+      </div>}
     </section>
   );
 }

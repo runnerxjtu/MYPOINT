@@ -12,7 +12,7 @@ interface ImportPanelProps {
   importedRecords: WaypointRecord[];
   importedIdOrigins: Record<string, string>;
   onClose: () => void;
-  onCommit: (records: WaypointRecord[], idOrigins: Record<string, string>, report: ImportReport) => boolean;
+  onCommit: (records: WaypointRecord[], idOrigins: Record<string, string>) => boolean;
   onClearImported: () => void;
 }
 
@@ -34,7 +34,6 @@ export function ImportPanel({
   const [pendingSource, setPendingSource] = useState<PendingSource | null>(null);
   const [batch, setBatch] = useState('');
   const [report, setReport] = useState<ImportReport | null>(null);
-  const [pasteText, setPasteText] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -142,7 +141,7 @@ export function ImportPanel({
       setNotice('其他页面已更新记录，请核对新结果再确认。');
       return;
     }
-    const committed = onCommit(result.plan.mergedRecords, result.plan.mergedIdOrigins, result.plan.report);
+    const committed = onCommit(result.plan.mergedRecords, result.plan.mergedIdOrigins);
     if (!committed) {
       setNotice('本地保存失败，请保留手表记录，检查浏览器存储空间后重试。');
       return;
@@ -153,7 +152,8 @@ export function ImportPanel({
   }
 
   function handleExportCurrent() {
-    const pkg = buildExportPackage(importedRecords, { idOrigins: importedIdOrigins });
+    const idOrigins = Object.fromEntries(importedRecords.map(({ id }) => [id, importedIdOrigins[id]]));
+    const pkg = buildExportPackage(importedRecords, { idOrigins });
     const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -170,8 +170,7 @@ export function ImportPanel({
       <section className="import-dialog" role="dialog" aria-modal="true" aria-label="数据导入" data-testid="import-dialog">
         <div className="dialog-header">
           <div>
-            <div className="eyebrow">LOCAL DATA IMPORT</div>
-            <h2 className="dialog-title">{stage === 'scan' ? '扫描手表' : '导入打卡记录'}</h2>
+            <h2 className="dialog-title">{{ select: '导入记录', scan: '扫描手表', preview: '确认记录', committed: '导入完成' }[stage]}</h2>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭导入窗口" data-testid="import-close">×</button>
         </div>
@@ -182,7 +181,7 @@ export function ImportPanel({
         )}
         {stage === 'select' && (
           <>
-            <p className="dialog-intro">记录保存在当前浏览器。换设备或清空浏览器前，请下载 JSON 备份。</p>
+            <p className="dialog-intro">导入后保存在当前浏览器，换设备前请先备份。</p>
             <button className="btn btn-primary scan-start" data-testid="scan-watch" onClick={() => setStage('scan')}>
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M2 12h20" />
@@ -203,40 +202,18 @@ export function ImportPanel({
                 data-testid="import-file-input"
                 aria-label="选择 JSON 文件"
               />
-              <span className="dropzone-title">点击选择或拖拽 JSON 文件到此处</span>
-              <span className="dropzone-sub">文件大小上限 5 MB · 单次最多 50,000 条 · 选择后先预览校验报告</span>
+              <span className="dropzone-title">选择或拖入备份文件</span>
+              <span className="dropzone-sub">JSON 文件 · 最大 5 MB</span>
             </label>
 
-            <div className="sample-links">
-              <a href="/samples/demo-records.json" download="demo-records.json" className="text-link" data-testid="download-sample-link">
-                下载示例导出包 demo-records.json（36 条 Demo）
-              </a>
+            <div className="backup-actions">
               {importedRecords.length > 0 && (
                 <button type="button" className="btn btn-ghost btn-small" onClick={handleExportCurrent} data-testid="export-imported-btn">
-                  导出当前已导入数据（{importedRecords.length} 条）
+                  下载本机备份（{importedRecords.length} 条）
                 </button>
               )}
             </div>
 
-            <details className="paste-details">
-              <summary data-testid="paste-summary">或直接粘贴 JSON 内容进行导入</summary>
-              <textarea
-                className="paste-textarea mono"
-                rows={5}
-                placeholder='[{"id":"wp-...","latitude":39.91,"longitude":116.39,...}]'
-                value={pasteText}
-                onChange={(e) => setPasteText(e.target.value)}
-                data-testid="import-paste-text"
-              />
-              <button
-                type="button"
-                className="btn btn-secondary btn-small"
-                onClick={() => evaluateSource(pasteText, '粘贴的 JSON 文本', new TextEncoder().encode(pasteText).length)}
-                data-testid="import-paste-btn"
-              >
-                校验粘贴内容
-              </button>
-            </details>
           </>
         )}
 
@@ -244,7 +221,7 @@ export function ImportPanel({
           <div className="report-card" data-testid="import-report">
             <div className="report-head">
               <div>
-                <span className="report-label">文件 / 来源：</span>
+                <span className="report-label"></span>
                 <strong data-testid="report-file-name">{report.fileName}</strong>
               </div>
               {stage === 'preview' && (
@@ -262,17 +239,13 @@ export function ImportPanel({
             ) : (
               <>
                 <div className="report-grid">
-                  <div><span>解析数量</span><strong data-testid="report-parsed">{report.parsedCount}</strong></div>
-                  <div><span>有效数量</span><strong data-testid="report-valid">{report.validCount}</strong></div>
-                  <div><span>重复数量</span><strong data-testid="report-duplicates">{report.duplicateCount}</strong></div>
-                  <div><span>无效数量</span><strong data-testid="report-invalid">{report.invalidCount}</strong></div>
-                  <div><span>冲突保留</span><strong data-testid="report-conflicts">{report.conflictCount}</strong></div>
-                  <div className="report-imported-cell"><span>{stage === 'committed' ? '本次新增' : '待新增'}</span><strong data-testid="report-imported">{report.importedCount}</strong></div>
+                  <div><span>共计</span><strong data-testid="report-parsed">{report.parsedCount}</strong></div>
+                  <div><span>有效</span><strong data-testid="report-valid">{report.validCount}</strong></div>
+                  <div><span>已存在</span><strong data-testid="report-duplicates">{report.duplicateCount}</strong></div>
+                  <div><span>无效</span><strong data-testid="report-invalid">{report.invalidCount}</strong></div>
+                  <div><span>冲突</span><strong data-testid="report-conflicts">{report.conflictCount}</strong></div>
+                  <div className="report-imported-cell"><span>{stage === 'committed' ? '已新增' : '待新增'}</span><strong data-testid="report-imported">{report.importedCount}</strong></div>
                 </div>
-
-                <p className="report-formula">
-                  口径：解析 {report.parsedCount} = 有效 {report.validCount} + 无效 {report.invalidCount}；有效 {report.validCount} = 新增 {report.importedCount} + 重复 {report.duplicateCount} + 冲突保留 {report.conflictCount}。
-                </p>
 
                 {report.invalidItems.length > 0 && (
                   <div className="issue-block" data-testid="report-invalid-list">
@@ -297,12 +270,12 @@ export function ImportPanel({
                 )}
 
                 {stage === 'preview' && report.importedCount === 0 && (
-                  <p className="inline-note">本次没有可新增的有效新记录（全部为重复、冲突或无效记录）。仍可点击确认完成幂等检查。</p>
+                  <p className="inline-note">没有可新增的记录。</p>
                 )}
 
                 {stage === 'committed' && (
                   <div className="alert alert-success" data-testid="import-success">
-                    已完成一次性导入：新增 {report.importedCount} 条，跳过重复 {report.duplicateCount} 条，冲突保留 {report.conflictCount} 条，无效 {report.invalidCount} 条。地图、时间线和统计已同步更新。
+                    已保存到当前浏览器。
                   </div>
                 )}
               </>
@@ -325,40 +298,38 @@ export function ImportPanel({
         )}
         {(stage === 'select' || stage === 'committed') && (
           <CloudPanel records={importedRecords} idOrigins={importedIdOrigins}
-            restore={text => evaluateSource(text, 'Supabase 云备份', new TextEncoder().encode(text).length)} />
+            restore={text => evaluateSource(text, '云备份', new TextEncoder().encode(text).length)} />
         )}
         {notice && <div className="alert alert-info" role="status">{notice}</div>}
 
         <div className="dialog-actions">
-          {stage === 'preview' && report && !report.fatalError && (
+          {stage === 'preview' && report && !report.fatalError && (report.importedCount > 0 || (batch && !report.conflictCount && !report.invalidCount)) && (
             <button type="button" className="btn btn-primary" onClick={handleConfirmImport} data-testid="import-confirm">
-              确认导入 {report.importedCount} 条新记录
+              {report.importedCount ? `确认导入 ${report.importedCount} 条` : '确认已收齐'}
             </button>
           )}
           {stage === 'committed' && (
             <button type="button" className="btn btn-primary" onClick={onClose} data-testid="import-done">
-              完成，查看地图与时间线
+              查看足迹
             </button>
           )}
-          <button type="button" className="btn btn-secondary" onClick={onClose} data-testid="import-cancel">
-            {stage === 'committed' ? '关闭' : '取消'}
-          </button>
+          {stage === 'preview' && <button type="button" className="btn btn-secondary" onClick={onClose} data-testid="import-cancel">取消</button>}
         </div>
 
-        {stage === 'select' && <div className="danger-zone">
+        {stage === 'select' && importedRecords.length > 0 && <div className="danger-zone">
           <div className="danger-row">
             <div>
-              <strong>清空当前浏览器导入数据</strong>
-              <p>仅删除本浏览器 localStorage 中已导入的记录，不影响 Demo 数据与手表本地记录。</p>
+              <strong>清空本机记录</strong>
+              <p>仅清空此浏览器，手表和云备份仍会保留。</p>
             </div>
             {!confirmClear && (
               <button type="button" className="btn btn-danger-outline btn-small" onClick={() => setConfirmClear(true)} data-testid="clear-data-btn">
-                清空浏览器数据
+                清空记录
               </button>
             )}
           </div>
           {confirmClear && (
-            <div className="clear-confirm-box" role="alertdialog" aria-label="确认清空浏览器数据" data-testid="clear-confirm-box">
+            <div className="clear-confirm-box" role="alertdialog" aria-label="确认清空记录" data-testid="clear-confirm-box">
               <p>确认删除当前浏览器中全部 {importedRecords.length} 条已导入记录？此操作不可撤销（手表端数据不受影响）。</p>
               <div className="clear-actions">
                 <button

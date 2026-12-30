@@ -40,7 +40,7 @@ export function CloudPanel({ records, idOrigins, restore }: StoredImportState & 
   }
 
   return <details className="cloud">
-    <summary>Supabase 云备份 {user ? '· 已登录' : '· 登录'}</summary>
+    <summary>云备份 {user ? '· 已登录' : '· 登录'}</summary>
     {user ? <div className="cloud-actions">
       <span>{user.email} · 退出后本机仍保留导入记录</span>
       <button className="btn btn-primary" disabled={busy || !records.length}
@@ -66,7 +66,7 @@ export function CloudPanel({ records, idOrigins, restore }: StoredImportState & 
         const { error } = await client.auth.signInWithPassword({
           email: String(form.get('email')).trim(), password: String(form.get('password'))
         });
-        if (error) throw new Error('登录失败，请检查网络或 Supabase 用户邮箱和密码');
+        if (error) throw new Error('登录失败，请检查网络、邮箱和密码');
         return '';
       });
     }}>

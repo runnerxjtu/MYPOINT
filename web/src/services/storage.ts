@@ -6,16 +6,13 @@ import { validateRecord } from '../data/validate';
  * Demo records are never written here — this store holds ONLY user-imported records.
  */
 export const STORAGE_KEYS = {
-  importedRecords: 'waypoint.web.imported.v1',
-  dataMode: 'waypoint.web.dataMode.v1'
+  importedRecords: 'waypoint.web.imported.v1'
 } as const;
 
 export interface StoredImportState {
   records: WaypointRecord[];
   idOrigins: Record<string, string>;
 }
-
-export type DataMode = 'demo' | 'imported';
 
 function getBrowserStorage(): Storage | null {
   try {
@@ -64,42 +61,24 @@ export function saveImportedState(
   state: StoredImportState,
   storage: Storage | null = getBrowserStorage()
 ): { ok: true } | { ok: false; error: string } {
-  if (!storage) return { ok: false, error: '当前浏览器禁用了本地存储（localStorage），导入数据无法在刷新后保留。' };
+  if (!storage) return { ok: false, error: '当前浏览器禁用了本地存储，导入数据无法在刷新后保留。' };
   try {
     storage.setItem(
       STORAGE_KEYS.importedRecords,
       JSON.stringify({ version: 1, records: state.records, idOrigins: state.idOrigins })
     );
     return { ok: true };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: `浏览器本地存储写入失败（可能已满）：${msg}` };
+  } catch {
+    return { ok: false, error: '保存失败，请检查本机存储空间。' };
   }
 }
 
-export function clearImportedState(storage: Storage | null = getBrowserStorage()): void {
-  if (!storage) return;
+export function clearImportedState(storage: Storage | null = getBrowserStorage()): boolean {
+  if (!storage) return false;
   try {
     storage.removeItem(STORAGE_KEYS.importedRecords);
+    return true;
   } catch {
-    // ignore removal errors in private mode
-  }
-}
-
-export function loadDataMode(storage: Storage | null = getBrowserStorage()): DataMode {
-  if (!storage) return 'demo';
-  try {
-    return storage.getItem(STORAGE_KEYS.dataMode) === 'imported' ? 'imported' : 'demo';
-  } catch {
-    return 'demo';
-  }
-}
-
-export function saveDataMode(mode: DataMode, storage: Storage | null = getBrowserStorage()): void {
-  if (!storage) return;
-  try {
-    storage.setItem(STORAGE_KEYS.dataMode, mode);
-  } catch {
-    // non-fatal
+    return false;
   }
 }
